@@ -8,6 +8,7 @@ import com.banking.bank_app.entity.Account;
 import com.banking.bank_app.entity.RefreshToken;
 import com.banking.bank_app.entity.User;
 import com.banking.bank_app.entity.enums.Role;
+import com.banking.bank_app.exception.RefreshTokenNotFoundException;
 import com.banking.bank_app.exception.UsernameAlreadyExistsException;
 import com.banking.bank_app.repository.RefreshTokenRepository;
 import com.banking.bank_app.repository.UserRepository;
@@ -15,6 +16,7 @@ import com.banking.bank_app.security.JwtUtil;
 import com.banking.bank_app.service.AuthService;
 import com.banking.bank_app.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -66,9 +68,10 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional
     public TokenRefreshResponse refreshToken(String requestRefreshToken) {
         RefreshToken refreshToken = refreshTokenRepository.findByToken(requestRefreshToken)
-                .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+                .orElseThrow(() -> new RefreshTokenNotFoundException("Refresh token not found", HttpStatus.UNAUTHORIZED));
 
         refreshTokenService.verifyExpiration(refreshToken);
         String username = refreshToken.getUser().getUsername();

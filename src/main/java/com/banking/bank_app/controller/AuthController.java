@@ -6,6 +6,7 @@ import com.banking.bank_app.dto.RefreshTokenRequest;
 import com.banking.bank_app.dto.RegisterRequest;
 import com.banking.bank_app.dto.TokenRefreshResponse;
 import com.banking.bank_app.service.AuthService;
+import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -31,7 +32,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public TokenRefreshResponse refresh(@RequestBody RefreshTokenRequest request) {
+    public TokenRefreshResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return authService.refreshToken(request.refreshToken());
     }
 }
