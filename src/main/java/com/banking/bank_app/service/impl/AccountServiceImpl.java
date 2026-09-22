@@ -7,7 +7,10 @@ import com.banking.bank_app.dto.WithdrawRequest;
 import com.banking.bank_app.entity.Account;
 import com.banking.bank_app.entity.Transaction;
 import com.banking.bank_app.entity.User;
+import com.banking.bank_app.entity.enums.AccountStatus;
 import com.banking.bank_app.entity.enums.TransactionType;
+import com.banking.bank_app.exception.AccountNotActiveException;
+import com.banking.bank_app.exception.AccountNotFound;
 import com.banking.bank_app.exception.InsufficientFundsException;
 import com.banking.bank_app.exception.UserNotFoundException;
 import com.banking.bank_app.repository.AccountRepository;
@@ -16,11 +19,13 @@ import com.banking.bank_app.repository.UserRepository;
 import com.banking.bank_app.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
 
 @Slf4j
 @Service
@@ -30,6 +35,9 @@ public class AccountServiceImpl implements AccountService {
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
+
+    private static final BigDecimal MINIMUM_BALANCE = new BigDecimal("10.00");
+
 
     @Override
     public AccountResponse getMyAccount(String username) {
@@ -63,13 +71,14 @@ public class AccountServiceImpl implements AccountService {
         // birbaşa kilidli sorğu istifadə edirik.
         Account account = accountRepository.findByUsernameForUpdate(username)
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + username));
+        ensureAccountActive(account);
 
         BigDecimal newBalance = account.getBalance().subtract(request.amount());
 
-        if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
+        if (newBalance.compareTo(MINIMUM_BALANCE) < 0) {
             throw new InsufficientFundsException(
-                    "Balans kifayət etmir. Mövcud: %s, tələb olunan: %s"
-                            .formatted(account.getBalance(), request.amount()));
+                    "Əməliyyatdan sonra balans minimum tələb olunan %s AZN-dən aşağı düşür. Mövcud: %s, tələb olunan: %s"
+                            .formatted(MINIMUM_BALANCE, account.getBalance(), request.amount()));
         }
 
         account.setBalance(newBalance);
@@ -79,6 +88,17 @@ public class AccountServiceImpl implements AccountService {
 
         log.info("Withdraw: user={}, amount={}, newBalance={}", username, request.amount(), newBalance);
         return new TransactionResultResponse(username, request.amount(), newBalance);
+    }
+
+    @Override
+    public void updateAccountStatus(Long accountId, AccountStatus newStatus) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new AccountNotFound("Hesab tapılmadı: " + accountId));
+        account.setStatus(newStatus);
+        accountRepository.save(account);
+        log.info("Account {} status changed to {}", accountId, newStatus);
+
+
     }
 
 
@@ -104,5 +124,12 @@ public class AccountServiceImpl implements AccountService {
     private User findUserOrThrow(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + username));
+    }
+
+    private void ensureAccountActive(Account account){
+        if (account.getStatus() != AccountStatus.ACTIVE){
+            throw new AccountNotActiveException(
+            "Hesab aktiv deyil (status: %s). Əməliyyat aparıla bilməz.".formatted(account.getStatus()), HttpStatus.CONFLICT);
+        }
     }
 }

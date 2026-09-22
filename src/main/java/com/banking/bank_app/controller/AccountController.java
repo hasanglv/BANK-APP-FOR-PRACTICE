@@ -9,6 +9,7 @@ import com.banking.bank_app.dto.TransactionResultResponse;
 import com.banking.bank_app.dto.TransferRequest;
 import com.banking.bank_app.dto.TransferResultResponse;
 import com.banking.bank_app.dto.WithdrawRequest;
+import com.banking.bank_app.entity.enums.AccountStatus;
 import com.banking.bank_app.entity.enums.TransactionType;
 import com.banking.bank_app.service.AccountService;
 import com.banking.bank_app.service.TransactionService;
@@ -19,6 +20,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -66,5 +69,12 @@ public class AccountController {
     @PostMapping("/me/transfer")
     public TransferResultResponse transfer(Authentication authentication, @Valid @RequestBody TransferRequest request) {
         return transferService.transfer(authentication.getName(), request);
+    }
+
+    @PatchMapping("/{accountId}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> updateStatus(@PathVariable Long accountId, @RequestParam AccountStatus status) {
+        accountService.updateAccountStatus(accountId, status);
+        return ResponseEntity.noContent().build();
     }
 }

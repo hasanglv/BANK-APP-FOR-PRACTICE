@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
@@ -22,4 +25,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             WHERE u.username = :username
             """)
     Page<Transaction> findPageByUsername(@Param("username") String username, Pageable pageable);
+
+    @Query("""
+        SELECT COALESCE(SUM(t.amount), 0) FROM Transaction t
+        WHERE t.account.user.username = :username
+        AND t.type = 'TRANSFER_OUT'
+        AND t.createdAt >= :since
+        """)
+    BigDecimal sumTransferOutSince(@Param("username") String username, @Param("since")LocalDateTime since);
 }
